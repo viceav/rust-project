@@ -38,7 +38,7 @@ pub struct App {
     guess: String,
     guessing: bool,
     last_guess: Option<bool>,
-    previous_winner: Option<String>,
+    previous_winner: String,
     len: usize,
     lang: String,
     current_screen: CurrentScreen,
@@ -53,7 +53,7 @@ impl App {
             guess: String::new(),
             guessing: false,
             last_guess: None,
-            previous_winner: None,
+            previous_winner: String::new(),
             len: 0,
             lang: String::new(),
             current_screen: CurrentScreen::NoGame,
@@ -78,7 +78,7 @@ impl App {
             };
 
             if action.is_some() {
-                // self.update()
+                self.update(action.unwrap()).await;
             }
         }
     }
@@ -129,7 +129,7 @@ impl App {
         match action {
             GameAction::UpcomingGame(previous_winner) => {
                 self.guessing = false;
-                self.previous_winner = Some(previous_winner);
+                self.previous_winner = previous_winner;
                 self.current_screen = CurrentScreen::UpComingGame;
             }
             GameAction::NewGame(len) => {
