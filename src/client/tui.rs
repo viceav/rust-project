@@ -12,7 +12,7 @@ enum CurrentScreen {
 }
 
 pub enum IncomingEvent {
-    UpcomingGame(String),
+    UpcomingGame((String, String)),
     NewGame(usize),
     ChangeLanguage(String),
     AnswerResult(bool),
@@ -24,7 +24,7 @@ pub enum OutgoingEvent {
 }
 
 enum GameAction {
-    UpcomingGame(String),
+    UpcomingGame((String, String)),
     NewGame(usize),
     ChangeLanguage(String),
     AnswerResult(bool),
@@ -87,8 +87,8 @@ impl App {
         match self.rx.recv().await {
             Some(event) => {
                 let action = match event {
-                    IncomingEvent::UpcomingGame(previous_winner) => {
-                        GameAction::UpcomingGame(previous_winner)
+                    IncomingEvent::UpcomingGame(previous_game_info) => {
+                        GameAction::UpcomingGame(previous_game_info)
                     }
                     IncomingEvent::NewGame(len) => GameAction::NewGame(len),
                     IncomingEvent::ChangeLanguage(lang) => GameAction::ChangeLanguage(lang),
@@ -128,7 +128,9 @@ impl App {
     async fn update(&mut self, action: GameAction) {
         match action {
             GameAction::UpcomingGame(previous_winner) => {
+                let (previous_winner, previous_word) = previous_winner;
                 self.guessing = false;
+                self.guess = previous_word;
                 self.previous_winner = previous_winner;
                 self.current_screen = CurrentScreen::UpComingGame;
             }
