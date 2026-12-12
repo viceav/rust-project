@@ -37,7 +37,7 @@ enum GameAction {
 pub struct App {
     guess: String,
     guessing: bool,
-    last_guess: Option<bool>,
+    right_guess: Option<bool>,
     previous_winner: String,
     len: usize,
     lang: String,
@@ -52,7 +52,7 @@ impl App {
         App {
             guess: String::new(),
             guessing: false,
-            last_guess: None,
+            right_guess: None,
             previous_winner: String::new(),
             len: 0,
             lang: String::new(),
@@ -147,7 +147,7 @@ impl App {
                 if !correct {
                     self.guessing = true;
                 }
-                self.last_guess = Some(correct);
+                self.right_guess = Some(correct);
             }
             GameAction::SubmitAnswer => {
                 match self
