@@ -2,7 +2,7 @@ use std::{error::Error, io::Cursor};
 
 use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player};
 
-pub type Audio = bytes::Bytes;
+use crate::protocol::Audio;
 
 pub struct Playback {
     handle: MixerDeviceSink,

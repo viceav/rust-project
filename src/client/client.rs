@@ -1,10 +1,14 @@
+use crate::protocol::Audio;
+
 struct Word {
     word: String,
-    audio: rodio::buffer::SamplesBuffer,
+    audio: Audio,
 }
 
 impl Word {
-    fn new(word: String, audio: rodio::buffer::SamplesBuffer) -> Self {
+    fn new(word: String, audio: Audio) -> Self {
         Word { word, audio }
     }
 }
+
+struct Client {}

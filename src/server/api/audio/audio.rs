@@ -1,6 +1,4 @@
-use crate::server::api::audio::models::QueryResponse;
-
-pub type Audio = bytes::Bytes;
+use crate::{protocol::Audio, server::api::audio::models::QueryResponse};
 
 pub struct AudioHandler {
     base_url: String,
