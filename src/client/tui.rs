@@ -3,7 +3,7 @@ use std::io;
 use crossterm::event::{Event::Key, EventStream, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use futures_util::{StreamExt, future::FutureExt};
 use ratatui::{Frame, Terminal, backend::Backend};
-use tokio::sync::mpsc::{Receiver, Sender};
+use tokio::sync::mpsc::{Receiver, Sender, error::SendError};
 
 enum CurrentScreen {
     NoGame,
@@ -44,6 +44,7 @@ pub struct App {
     current_screen: CurrentScreen,
     rx: Receiver<IncomingEvent>,
     tx: Sender<OutgoingEvent>,
+    err: Option<SendError<OutgoingEvent>>,
 }
 
 impl App {
@@ -58,6 +59,7 @@ impl App {
             current_screen: CurrentScreen::NoGame,
             rx: rx,
             tx: tx,
+            err: None,
         }
     }
 
@@ -123,16 +125,58 @@ impl App {
         }
     }
 
-    fn update(&mut self, action: GameAction) {
+    async fn update(&mut self, action: GameAction) {
         match action {
-            GameAction::UpcomingGame(previous_winner) => todo!(),
-            GameAction::NewGame(len) => todo!(),
-            GameAction::ChangeLanguage(lang) => todo!(),
-            GameAction::AnswerResult(correct) => todo!(),
-            GameAction::SubmitAnswer => todo!(),
-            GameAction::RequestAudioPlayback => todo!(),
-            GameAction::InsertChar(char) => todo!(),
-            GameAction::DeleteChar => todo!(),
+            GameAction::UpcomingGame(previous_winner) => {
+                self.guessing = false;
+                self.previous_winner = Some(previous_winner);
+                self.current_screen = CurrentScreen::UpComingGame;
+            }
+            GameAction::NewGame(len) => {
+                self.guessing = true;
+                self.len = len;
+                self.guess.clear();
+                self.current_screen = CurrentScreen::NewGame;
+            }
+            GameAction::ChangeLanguage(lang) => {
+                self.lang = lang;
+            }
+            GameAction::AnswerResult(correct) => {
+                if !correct {
+                    self.guessing = true;
+                }
+                self.last_guess = Some(correct);
+            }
+            GameAction::SubmitAnswer => {
+                match self
+                    .tx
+                    .send(OutgoingEvent::SubmitAnswer(self.guess.clone()))
+                    .await
+                {
+                    Ok(_) => {
+                        self.guessing = false;
+                        self.guess.clear();
+                        self.err = None;
+                    }
+                    Err(e) => self.err = Some(e),
+                }
+            }
+            GameAction::RequestAudioPlayback => {
+                match self.tx.send(OutgoingEvent::RequestAudioPlayback).await {
+                    Ok(_) => self.err = None,
+                    Err(e) => self.err = Some(e),
+                }
+            }
+            GameAction::InsertChar(char) => {
+                if self.guessing && self.guess.len() < self.len {
+                    self.guess.push(char);
+                }
+            }
+            GameAction::DeleteChar => {
+                if self.guessing && !self.guess.is_empty() {
+                    self.guess.pop();
+                }
+            }
         }
     }
 
