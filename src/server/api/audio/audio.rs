@@ -32,7 +32,7 @@ impl AudioHandler {
             .await
             .map_err(|e| format!("Failed to read audio bytes: {}", e))?;
 
-        Ok(audio_bytes)
+        Ok(audio_bytes.to_vec())
     }
 
     async fn get_audio_url(&self, audio_filename: &str) -> Result<String, String> {
