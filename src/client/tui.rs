@@ -83,20 +83,8 @@ impl App {
             terminal.draw(|f| self.render(f))?;
 
             let action = tokio::select! {
-                tui_event = event_stream.next().fuse() => {
-                    if let Some(Ok(event)) = tui_event {
-                        self.handle_events(event).await
-                    } else {
-                        None
-                    }
-                }
-                controller_event = self.rx.recv() => {
-                    if let Some(event) = controller_event {
-                        Some(self.handle_controller_events(event).await)
-                    } else {
-                        None
-                    }
-                },
+                Some(Ok(tui_event)) = event_stream.next().fuse() => self.handle_events(tui_event).await,
+                Some(controller_event) = self.rx.recv() =>  Some(self.handle_controller_events(controller_event).await),
             };
 
             if action.is_some() {
