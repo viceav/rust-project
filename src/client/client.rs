@@ -17,7 +17,7 @@ use crate::{
     protocol::{Audio, MyBehaviour, MyBehaviourEvent, Request},
 };
 
-struct Client {
+pub struct Client {
     audio: Audio,
     playback: Playback,
     start: Instant,
@@ -29,13 +29,40 @@ struct Client {
 }
 
 impl Client {
-    async fn adftry(&mut self) {
-        select! {
-            Some(event) = self.rx.recv() => {
-                self.handle_tui_event(event).await;
-            }
-            event = self.swarm.select_next_some() => {
-                self.handle_event(event).await;
+    pub fn new(tx: Sender<IncomingEvent>, rx: Receiver<OutgoingEvent>) -> Self {
+        // setup swarm
+        //
+        let playback = Playback::new().expect("Failed to initialize audio playback");
+
+        Client {
+            audio: Vec::new(),
+            playback,
+            start: Instant::now(),
+            code: "".to_string(),
+            swarm: todo!(),
+            server: None,
+            rx,
+            tx,
+        }
+    }
+
+    async fn run(&mut self) {
+        loop {
+            if self.code.is_empty() {
+                // Waiting for the code so we can discover and connect to the server
+                match self.rx.recv().await {
+                    Some(event) => self.handle_tui_event(event).await,
+                    _ => {}
+                }
+            } else {
+                select! {
+                    Some(event) = self.rx.recv() => {
+                        self.handle_tui_event(event).await;
+                    }
+                    event = self.swarm.select_next_some() => {
+                        self.handle_swarm_event(event).await;
+                    }
+                }
             }
         }
     }
@@ -60,7 +87,7 @@ impl Client {
         }
     }
 
-    async fn handle_event(&mut self, event: SwarmEvent<MyBehaviourEvent>) {
+    async fn handle_swarm_event(&mut self, event: SwarmEvent<MyBehaviourEvent>) {
         match event {
             SwarmEvent::Behaviour(MyBehaviourEvent::Mdns(Discovered(list))) => {
                 for (peer_id, _) in list {
