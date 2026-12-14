@@ -34,5 +34,5 @@ pub enum Response {
 #[derive(NetworkBehaviour)]
 pub struct MyBehaviour {
     mdns: mdns::tokio::Behaviour,
-    request_response: request_response::json::Behaviour<Request, Response>,
+    pub request_response: request_response::json::Behaviour<Request, Response>,
 }
