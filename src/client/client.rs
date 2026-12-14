@@ -14,7 +14,7 @@ use crate::{
         playback::Playback,
         tui::{IncomingEvent, OutgoingEvent},
     },
-    protocol::{Audio, MyBehaviour, MyBehaviourEvent, Request},
+    protocol::{Audio, MyBehaviour, MyBehaviourEvent, Request, Response},
 };
 
 pub struct Client {
@@ -24,12 +24,13 @@ pub struct Client {
     code: String,
     swarm: Swarm<MyBehaviour>,
     server: Option<PeerId>,
+    admin: String,
     rx: Receiver<OutgoingEvent>,
     tx: Sender<IncomingEvent>,
 }
 
 impl Client {
-    pub fn new(tx: Sender<IncomingEvent>, rx: Receiver<OutgoingEvent>) -> Self {
+    pub fn new(tx: Sender<IncomingEvent>, rx: Receiver<OutgoingEvent>, admin: String) -> Self {
         // setup swarm
         //
         let playback = Playback::new().expect("Failed to initialize audio playback");
@@ -41,6 +42,7 @@ impl Client {
             code: "".to_string(),
             swarm: todo!(),
             server: None,
+            admin,
             rx,
             tx,
         }
@@ -95,10 +97,26 @@ impl Client {
                 }
             }
             SwarmEvent::Behaviour(MyBehaviourEvent::RequestResponse(Message {
-                message, ..
+                peer,
+                message,
+                ..
             })) => match message {
-                libp2p::request_response::Message::Request { request, .. } => todo!(),
-                libp2p::request_response::Message::Response { response, .. } => todo!(),
+                libp2p::request_response::Message::Response { response, .. } => match response {
+                    Response::PairResponse { success } => {
+                        if success {
+                            self.server = Some(peer);
+                            // self.tx.send(IncomingEvent::PairSuccess).await;
+                        }
+                    }
+                    Response::NewGame { word_len, audio } => {
+                        self.audio = audio;
+                        self.tx.send(IncomingEvent::NewGame(word_len)).await;
+                    }
+                    Response::AnswerResponse { correct } => {
+                        self.tx.send(IncomingEvent::AnswerResult(correct)).await;
+                    }
+                },
+                _ => {}
             },
             _ => {}
         }

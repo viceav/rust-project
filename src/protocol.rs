@@ -22,7 +22,7 @@ pub enum Response {
         success: bool,
     },
     NewGame {
-        word: String,
+        word_len: usize,
         #[serde(with = "serde_bytes")]
         audio: Audio,
     },
