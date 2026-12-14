@@ -56,12 +56,8 @@ impl Client {
                 }
             } else {
                 select! {
-                    Some(event) = self.rx.recv() => {
-                        self.handle_tui_event(event).await;
-                    }
-                    event = self.swarm.select_next_some() => {
-                        self.handle_swarm_event(event).await;
-                    }
+                    Some(event) = self.rx.recv() => self.handle_tui_event(event).await,
+                    event = self.swarm.select_next_some() => self.handle_swarm_event(event).await,
                 }
             }
         }
@@ -82,7 +78,6 @@ impl Client {
             }
             OutgoingEvent::RequestAudioPlayback => {
                 let _ = self.playback.play(self.audio.clone());
-                ()
             }
         }
     }
