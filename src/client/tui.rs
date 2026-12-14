@@ -1,6 +1,9 @@
 use std::io;
 
-use crossterm::event::{Event::Key, EventStream, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use crossterm::event::{
+    Event::{self, Key},
+    EventStream, KeyCode, KeyEvent, KeyEventKind, KeyModifiers,
+};
 use futures_util::{StreamExt, future::FutureExt};
 use ratatui::{
     Frame, Terminal,
@@ -80,8 +83,20 @@ impl App {
             terminal.draw(|f| self.render(f))?;
 
             let action = tokio::select! {
-                key_action = App::handle_events(&mut event_stream) => key_action,
-                incoming_action = self.handle_incoming_events() => incoming_action,
+                tui_event = event_stream.next().fuse() => {
+                    if let Some(Ok(event)) = tui_event {
+                        self.handle_events(event).await
+                    } else {
+                        None
+                    }
+                }
+                controller_event = self.rx.recv() => {
+                    if let Some(event) = controller_event {
+                        Some(self.handle_controller_events(event).await)
+                    } else {
+                        None
+                    }
+                },
             };
 
             if action.is_some() {
@@ -90,34 +105,25 @@ impl App {
         }
     }
 
-    async fn handle_incoming_events(&mut self) -> Option<GameAction> {
-        match self.rx.recv().await {
-            Some(event) => {
-                let action = match event {
-                    IncomingEvent::UpcomingGame(previous_game_info) => {
-                        GameAction::UpcomingGame(previous_game_info)
-                    }
-                    IncomingEvent::NewGame(len) => GameAction::NewGame(len),
-                    IncomingEvent::ChangeLanguage(lang) => GameAction::ChangeLanguage(lang),
-                    IncomingEvent::AnswerResult(is_correct) => GameAction::AnswerResult(is_correct),
-                };
-                Some(action)
+    async fn handle_controller_events(&self, event: IncomingEvent) -> GameAction {
+        match event {
+            IncomingEvent::UpcomingGame(previous_game_info) => {
+                GameAction::UpcomingGame(previous_game_info)
             }
-            None => None,
+            IncomingEvent::NewGame(len) => GameAction::NewGame(len),
+            IncomingEvent::ChangeLanguage(lang) => GameAction::ChangeLanguage(lang),
+            IncomingEvent::AnswerResult(is_correct) => GameAction::AnswerResult(is_correct),
         }
     }
 
-    async fn handle_events(event_stream: &mut EventStream) -> Option<GameAction> {
-        match event_stream.next().fuse().await {
-            Some(Ok(event)) => match event {
-                Key(key) if key.kind == KeyEventKind::Press => App::handle_key_events(key),
-                _ => None,
-            },
+    async fn handle_events(&self, event: Event) -> Option<GameAction> {
+        match event {
+            Key(key) if key.kind == KeyEventKind::Press => self.handle_key_events(key),
             _ => None,
         }
     }
 
-    fn handle_key_events(key: KeyEvent) -> Option<GameAction> {
+    fn handle_key_events(&self, key: KeyEvent) -> Option<GameAction> {
         match key.code {
             KeyCode::Char(c) => {
                 if key.modifiers == KeyModifiers::ALT && c == 'r' {
