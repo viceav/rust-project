@@ -115,6 +115,7 @@ impl Game {
                 self.guess_len = guess_len;
                 self.right_guess = None;
                 self.guessing = true;
+                self.current_screen = CurrentScreen::Game;
             }
             GameAction::UpComingGame(previous_info) => {
                 self.current_screen = CurrentScreen::UpComingGame {
