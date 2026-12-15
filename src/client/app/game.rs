@@ -7,8 +7,18 @@ use ratatui::{
     widgets::Paragraph,
 };
 
+enum CurrentScreen {
+    NoGame,
+    Game,
+    UpComingGame {
+        previous_word: String,
+        previous_winner: String,
+    },
+}
+
 enum GameAction {
     NewGame(usize),
+    UpComingGame((String, String)),
     InsertChar(char),
     DeleteChar,
     Correct,
@@ -22,12 +32,15 @@ pub enum GameRequest {
 pub enum GameResponse {
     AnswerResult(bool),
     NewGame(usize),
+    UpComingGame((String, String)),
 }
 
 pub struct Game {
     guess: String,
     guess_len: usize,
+    guessing: bool,
     right_guess: Option<bool>,
+    current_screen: CurrentScreen,
 }
 
 impl Game {
@@ -35,7 +48,9 @@ impl Game {
         Game {
             guess: String::new(),
             guess_len: 0,
+            guessing: false,
             right_guess: None,
+            current_screen: CurrentScreen::NoGame,
         }
     }
 
@@ -49,6 +64,9 @@ impl Game {
                 }
             }
             GameResponse::NewGame(guess_len) => self.update(GameAction::NewGame(guess_len)),
+            GameResponse::UpComingGame(previous_info) => {
+                self.update(GameAction::UpComingGame(previous_info))
+            }
         }
     }
 
@@ -73,15 +91,20 @@ impl Game {
     pub fn update(&mut self, game_action: GameAction) {
         match game_action {
             GameAction::InsertChar(c) => {
-                if self.guess.chars().count() < self.guess_len {
-                    self.guess.push(c);
+                if self.guessing && self.right_guess != Some(true) {
+                    if self.guess.chars().count() < self.guess_len {
+                        self.guess.push(c);
+                    }
                 }
             }
             GameAction::DeleteChar => {
-                self.guess.pop();
+                if self.guessing && self.right_guess != Some(true) {
+                    self.guess.pop();
+                }
             }
             GameAction::Correct => {
                 self.right_guess = Some(true);
+                self.guessing = false;
             }
             GameAction::Wrong => {
                 self.guess.clear();
@@ -91,6 +114,13 @@ impl Game {
                 self.guess.clear();
                 self.guess_len = guess_len;
                 self.right_guess = None;
+                self.guessing = true;
+            }
+            GameAction::UpComingGame(previous_info) => {
+                self.current_screen = CurrentScreen::UpComingGame {
+                    previous_word: previous_info.0,
+                    previous_winner: previous_info.1,
+                };
             }
         }
     }
