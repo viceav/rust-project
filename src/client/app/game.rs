@@ -1,7 +1,7 @@
 use crossterm::event::{KeyEvent, KeyModifiers};
 use ratatui::Frame;
 
-pub enum GameAction {
+enum GameAction {
     NewGame(usize),
     InsertChar(char),
     DeleteChar,
@@ -18,14 +18,14 @@ pub enum GameResponse {
     NewGame(usize),
 }
 
-struct Game {
+pub struct Game {
     guess: String,
     guess_len: usize,
     right_guess: Option<bool>,
 }
 
 impl Game {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Game {
             guess: String::new(),
             guess_len: 0,
@@ -33,7 +33,7 @@ impl Game {
         }
     }
 
-    fn handle_client_event(&mut self, client_event: GameResponse) {
+    pub fn handle_client_event(&mut self, client_event: GameResponse) {
         match client_event {
             GameResponse::AnswerResult(correct) => {
                 if correct {
@@ -46,23 +46,25 @@ impl Game {
         }
     }
 
-    fn handle_key_event(&mut self, key_event: KeyEvent) {
+    pub fn handle_key_event(&mut self, key_event: KeyEvent) -> Option<GameRequest> {
         match key_event.code {
             crossterm::event::KeyCode::Char(c) => {
                 if key_event.modifiers == KeyModifiers::ALT && c == 'r' {
                     todo!()
                 }
                 self.update(GameAction::InsertChar(c));
+                None
             }
             crossterm::event::KeyCode::Backspace => {
                 self.update(GameAction::DeleteChar);
+                None
             }
             crossterm::event::KeyCode::Enter => todo!(),
-            _ => {}
+            _ => None,
         }
     }
 
-    fn update(&mut self, game_action: GameAction) {
+    pub fn update(&mut self, game_action: GameAction) {
         match game_action {
             GameAction::InsertChar(c) => {
                 if self.guess.chars().count() < self.guess_len {
@@ -87,5 +89,5 @@ impl Game {
         }
     }
 
-    fn render(&self, frame: &mut Frame) {}
+    pub fn render(&self, frame: &mut Frame) {}
 }

@@ -1,7 +1,7 @@
 use crossterm::event::KeyEvent;
 use ratatui::Frame;
 
-pub enum PairAction {
+enum PairAction {
     InsertChar(char),
     DeleteChar,
     Done,
@@ -17,20 +17,20 @@ pub enum PairResponse {
     Paired(bool),
 }
 
-struct Pair {
+pub struct Pair {
     code: String,
     paired: Option<bool>,
 }
 
 impl Pair {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Pair {
             code: String::new(),
             paired: None,
         }
     }
 
-    fn handle_client_event(&mut self, client_event: PairResponse) {
+    pub fn handle_client_event(&mut self, client_event: PairResponse) {
         match client_event {
             PairResponse::Paired(done) => {
                 if done {
@@ -42,20 +42,22 @@ impl Pair {
         }
     }
 
-    fn handle_key_event(&mut self, key_event: KeyEvent) {
+    pub fn handle_key_event(&mut self, key_event: KeyEvent) -> Option<PairRequest> {
         match key_event.code {
             crossterm::event::KeyCode::Char(c) => {
                 self.update(PairAction::InsertChar(c));
+                None
             }
             crossterm::event::KeyCode::Backspace => {
                 self.update(PairAction::DeleteChar);
+                None
             }
             crossterm::event::KeyCode::Enter => todo!(),
-            _ => {}
+            _ => None,
         }
     }
 
-    fn update(&mut self, pair_action: PairAction) {
+    pub fn update(&mut self, pair_action: PairAction) {
         match pair_action {
             PairAction::InsertChar(c) => {
                 self.code.push(c);
@@ -73,5 +75,5 @@ impl Pair {
         }
     }
 
-    fn render(&self, frame: &mut Frame) {}
+    pub fn render(&self, frame: &mut Frame) {}
 }
