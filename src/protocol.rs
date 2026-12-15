@@ -18,17 +18,9 @@ pub enum Request {
 
 #[derive(Debug, Serialize, Deserialize)]
 pub enum Response {
-    PairResponse {
-        success: bool,
-    },
-    NewGame {
-        word_len: usize,
-        #[serde(with = "serde_bytes")]
-        audio: Audio,
-    },
-    AnswerResponse {
-        correct: bool,
-    },
+    PairResponse { success: bool },
+    NewGame { word_len: usize, audio: Audio },
+    AnswerResponse { correct: bool },
 }
 
 #[derive(NetworkBehaviour)]
