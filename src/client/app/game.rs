@@ -130,56 +130,81 @@ impl Game {
         let [body, footer] =
             Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(area);
 
-        // ── Body ───────────────────────────────────────────────────────────
-        // `guess_len == 0` means no `NewGame` has arrived yet.
-        let lines: Vec<Line> = if self.guess_len == 0 {
-            vec![
-                Line::from("Waiting for the next round…").bold(),
-                Line::from(""),
-                Line::from("The game starts as soon as the server sends a word").dark_gray(),
-            ]
-        } else {
-            // Spaced letter slots padded with `_` (e.g. "hel", len 5 -> "H E L _ _").
-            // Counts chars, not bytes, so accented letters take a single slot.
-            let mut letters: Vec<String> = self
-                .guess
-                .chars()
-                .map(|c| c.to_uppercase().to_string())
-                .collect();
-            letters.resize(self.guess_len, "_".to_string());
+        // Spaced letter slots padded with `_` (e.g. "hel", len 5 -> "H E L _ _").
+        // Counts chars, not bytes, so accented letters take a single slot.
+        let slots = |word: &str, len: usize, style: Style| -> Line<'static> {
+            let mut letters: Vec<String> =
+                word.chars().map(|c| c.to_uppercase().to_string()).collect();
+            letters.resize(len.max(letters.len()), "_".to_string());
+            Line::styled(letters.join(" "), style)
+        };
 
-            let (status, word_style) = match self.right_guess {
-                None => (
-                    Line::from("Listen and type the word").dark_gray(),
-                    Style::new().bold(),
-                ),
-                Some(true) => (
-                    Line::from("✓ Correct!").green().bold(),
-                    Style::new().bold().green(),
-                ),
-                Some(false) => (
-                    Line::from("✗ Wrong answer, try again").red().bold(),
-                    Style::new().bold(),
-                ),
-            };
+        // ── Body: depends on the current screen ────────────────────────────
+        let lines: Vec<Line> = match &self.current_screen {
+            CurrentScreen::NoGame => vec![
+                Line::from("No game in progress").bold(),
+                Line::from(""),
+                Line::from("Waiting for the server to start a new round…").dark_gray(),
+            ],
+            CurrentScreen::UpComingGame {
+                previous_word,
+                previous_winner,
+            } => {
+                let winner = if previous_winner.is_empty() {
+                    Span::from("nobody").dark_gray().italic()
+                } else {
+                    Span::from(previous_winner.clone()).yellow().bold()
+                };
+                vec![
+                    Line::from("Round over!").bold(),
+                    Line::from(""),
+                    Line::from(vec![Span::from("Winner: "), winner]),
+                    Line::from(""),
+                    Line::from("The word was").dark_gray(),
+                    slots(previous_word, 0, Style::new().bold().green()),
+                    Line::from(""),
+                    Line::from("Next round starting soon…").dark_gray(),
+                ]
+            }
+            CurrentScreen::Game => {
+                // `right_guess` is read together with `guessing`:
+                //  - guessing + Some(false) -> last answer was wrong, retry
+                //  - not guessing + Some(true) -> won
+                //  - not guessing otherwise -> answer sent, waiting for the verdict
+                let (status, word_style) = match (self.guessing, self.right_guess) {
+                    (true, Some(false)) => (
+                        Line::from("✗ Wrong answer, try again").red().bold(),
+                        Style::new().bold(),
+                    ),
+                    (true, _) => (
+                        Line::from("Listen and type the word").dark_gray(),
+                        Style::new().bold(),
+                    ),
+                    (false, Some(true)) => (
+                        Line::from("✓ Correct!").green().bold(),
+                        Style::new().bold().green(),
+                    ),
+                    (false, _) => (Line::from("Checking answer…").yellow(), Style::new().bold()),
+                };
 
-            vec![
-                Line::from(format!("Guess the word ({} letters)", self.guess_len)).bold(),
-                Line::from(""),
-                Line::styled(letters.join(" "), word_style),
-                Line::from(format!("{}/{}", self.guess.chars().count(), self.guess_len))
-                    .dark_gray(),
-                Line::from(""),
-                status,
-            ]
+                vec![
+                    Line::from(format!("Guess the word ({} letters)", self.guess_len)).bold(),
+                    Line::from(""),
+                    slots(&self.guess, self.guess_len, word_style),
+                    Line::from(format!("{}/{}", self.guess.chars().count(), self.guess_len))
+                        .dark_gray(),
+                    Line::from(""),
+                    status,
+                ]
+            }
         };
 
         // Vertically center the body content.
         let content = body.centered_vertically(Constraint::Length(lines.len() as u16));
         frame.render_widget(Paragraph::new(lines).centered(), content);
 
-        // ── Footer: key hints, only while there is something to type ──────
-        if self.guess_len > 0 && self.right_guess != Some(true) {
+        // ── Footer: key hints, only while the player can type ──────────────
+        if matches!(self.current_screen, CurrentScreen::Game) && self.guessing {
             let hints = Line::from(vec![
                 Span::from(" Enter ").reversed(),
                 Span::from(" submit  "),
