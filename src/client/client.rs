@@ -25,7 +25,6 @@ pub struct Client {
     playback: Playback,
     start: Instant,
     admin: String,
-    code: String,
     server: Option<PeerId>,
     possible_servers: HashSet<PeerId>,
     swarm: Swarm<MyBehaviour>,
@@ -44,7 +43,6 @@ impl Client {
             playback,
             start: Instant::now(),
             admin,
-            code: "".to_string(),
             server: None,
             possible_servers: HashSet::new(),
             swarm: todo!(),
@@ -55,17 +53,9 @@ impl Client {
 
     async fn run(&mut self) {
         loop {
-            if self.code.is_empty() {
-                // Waiting for the code so we can discover and connect to the server
-                match self.rx.recv().await {
-                    Some(event) => self.handle_tui_event(event).await,
-                    _ => {}
-                }
-            } else {
-                select! {
-                    Some(event) = self.rx.recv() => self.handle_tui_event(event).await,
-                    event = self.swarm.select_next_some() => self.handle_swarm_event(event).await,
-                }
+            select! {
+                Some(event) = self.rx.recv() => self.handle_tui_event(event).await,
+                event = self.swarm.select_next_some() => self.handle_swarm_event(event).await,
             }
         }
     }
@@ -88,12 +78,10 @@ impl Client {
             }
             OutgoingEvent::PairRequest(code) => {
                 for peer_id in self.possible_servers.iter() {
-                    self.swarm.behaviour_mut().request_response.send_request(
-                        &peer_id,
-                        Request::PairRequest {
-                            code: self.code.clone(),
-                        },
-                    );
+                    self.swarm
+                        .behaviour_mut()
+                        .request_response
+                        .send_request(&peer_id, Request::PairRequest { code: code.clone() });
                 }
             }
         }
