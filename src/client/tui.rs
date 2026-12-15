@@ -31,6 +31,7 @@ pub enum IncomingEvent {
 pub enum OutgoingEvent {
     SubmitAnswer(String),
     RequestAudioPlayback,
+    PairRequest(String),
 }
 
 enum GameAction {
@@ -40,6 +41,7 @@ enum GameAction {
     AnswerResult(bool),
     SubmitAnswer,
     RequestAudioPlayback,
+    PairRequest(String),
     InsertChar(char),
     DeleteChar,
 }
@@ -170,6 +172,7 @@ impl App {
                     Err(e) => self.err = Some(e),
                 }
             }
+            GameAction::PairRequest(code) => todo!(),
             GameAction::InsertChar(char) => {
                 if self.guessing && self.guess.len() < self.len {
                     self.guess.push(char);

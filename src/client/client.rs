@@ -85,15 +85,17 @@ impl Client {
             }
             OutgoingEvent::RequestAudioPlayback => {
                 let _ = self.playback.play(self.audio.clone());
-            } // submitCode
-              // for (peer_id, _) in list {
-              //     self.swarm.behaviour_mut().request_response.send_request(
-              //         &peer_id,
-              //         Request::PairRequest {
-              //             code: self.code.clone(),
-              //         },
-              //     );
-              // }
+            }
+            OutgoingEvent::PairRequest(code) => {
+                for peer_id in self.possible_servers.iter() {
+                    self.swarm.behaviour_mut().request_response.send_request(
+                        &peer_id,
+                        Request::PairRequest {
+                            code: self.code.clone(),
+                        },
+                    );
+                }
+            }
         }
     }
 
