@@ -1,5 +1,11 @@
 use crossterm::event::{KeyEvent, KeyModifiers};
-use ratatui::Frame;
+use ratatui::{
+    Frame,
+    layout::{Constraint, Layout, Rect},
+    style::{Style, Stylize},
+    text::{Line, Span},
+    widgets::Paragraph,
+};
 
 enum GameAction {
     NewGame(usize),
@@ -89,5 +95,71 @@ impl Game {
         }
     }
 
-    pub fn render(&self, frame: &mut Frame) {}
+    pub fn render(&self, frame: &mut Frame, area: Rect) {
+        // `area` is the inside of the app's border: body + one line of key hints.
+        let [body, footer] =
+            Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(area);
+
+        // ── Body ───────────────────────────────────────────────────────────
+        // `guess_len == 0` means no `NewGame` has arrived yet.
+        let lines: Vec<Line> = if self.guess_len == 0 {
+            vec![
+                Line::from("Waiting for the next round…").bold(),
+                Line::from(""),
+                Line::from("The game starts as soon as the server sends a word").dark_gray(),
+            ]
+        } else {
+            // Spaced letter slots padded with `_` (e.g. "hel", len 5 -> "H E L _ _").
+            // Counts chars, not bytes, so accented letters take a single slot.
+            let mut letters: Vec<String> = self
+                .guess
+                .chars()
+                .map(|c| c.to_uppercase().to_string())
+                .collect();
+            letters.resize(self.guess_len, "_".to_string());
+
+            let (status, word_style) = match self.right_guess {
+                None => (
+                    Line::from("Listen and type the word").dark_gray(),
+                    Style::new().bold(),
+                ),
+                Some(true) => (
+                    Line::from("✓ Correct!").green().bold(),
+                    Style::new().bold().green(),
+                ),
+                Some(false) => (
+                    Line::from("✗ Wrong answer, try again").red().bold(),
+                    Style::new().bold(),
+                ),
+            };
+
+            vec![
+                Line::from(format!("Guess the word ({} letters)", self.guess_len)).bold(),
+                Line::from(""),
+                Line::styled(letters.join(" "), word_style),
+                Line::from(format!("{}/{}", self.guess.chars().count(), self.guess_len))
+                    .dark_gray(),
+                Line::from(""),
+                status,
+            ]
+        };
+
+        // Vertically center the body content.
+        let content = body.centered_vertically(Constraint::Length(lines.len() as u16));
+        frame.render_widget(Paragraph::new(lines).centered(), content);
+
+        // ── Footer: key hints, only while there is something to type ──────
+        if self.guess_len > 0 && self.right_guess != Some(true) {
+            let hints = Line::from(vec![
+                Span::from(" Enter ").reversed(),
+                Span::from(" submit  "),
+                Span::from(" Backspace ").reversed(),
+                Span::from(" delete  "),
+                Span::from(" Alt+R ").reversed(),
+                Span::from(" replay audio"),
+            ])
+            .centered();
+            frame.render_widget(hints, footer);
+        }
+    }
 }
