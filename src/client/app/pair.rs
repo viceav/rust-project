@@ -23,20 +23,20 @@ pub enum PairResponse {
     Paired(bool),
 }
 
-pub struct Pair {
+pub(crate) struct Pair {
     code: String,
     paired: Option<bool>,
 }
 
 impl Pair {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Pair {
             code: String::new(),
             paired: None,
         }
     }
 
-    pub fn handle_client_event(&mut self, client_event: PairResponse) {
+    pub(crate) fn handle_client_event(&mut self, client_event: PairResponse) {
         match client_event {
             PairResponse::Paired(done) => {
                 if done {
@@ -48,7 +48,7 @@ impl Pair {
         }
     }
 
-    pub fn handle_key_event(&mut self, key_event: KeyEvent) -> Option<PairRequest> {
+    pub(crate) fn handle_key_event(&mut self, key_event: KeyEvent) -> Option<PairRequest> {
         match key_event.code {
             crossterm::event::KeyCode::Char(c) => {
                 self.update(PairAction::InsertChar(c));
@@ -63,7 +63,7 @@ impl Pair {
         }
     }
 
-    pub fn update(&mut self, pair_action: PairAction) {
+    pub(crate) fn update(&mut self, pair_action: PairAction) {
         match pair_action {
             PairAction::InsertChar(c) => {
                 self.code.push(c);
@@ -81,7 +81,7 @@ impl Pair {
         }
     }
 
-    pub fn render(&self, frame: &mut Frame, area: Rect) {
+    pub(crate) fn render(&self, frame: &mut Frame, area: Rect) {
         // `area` is the inside of the app's border: body + one line of key hints.
         let [body, footer] =
             Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(area);

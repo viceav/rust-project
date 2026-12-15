@@ -36,7 +36,7 @@ pub enum GameResponse {
     UpComingGame((String, String)),
 }
 
-pub struct Game {
+pub(crate) struct Game {
     guess: String,
     guess_len: usize,
     guessing: bool,
@@ -45,7 +45,7 @@ pub struct Game {
 }
 
 impl Game {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Game {
             guess: String::new(),
             guess_len: 0,
@@ -55,7 +55,7 @@ impl Game {
         }
     }
 
-    pub fn handle_client_event(&mut self, client_event: GameResponse) {
+    pub(crate) fn handle_client_event(&mut self, client_event: GameResponse) {
         match client_event {
             GameResponse::AnswerResult(correct) => {
                 if correct {
@@ -71,7 +71,7 @@ impl Game {
         }
     }
 
-    pub fn handle_key_event(&mut self, key_event: KeyEvent) -> Option<GameRequest> {
+    pub(crate) fn handle_key_event(&mut self, key_event: KeyEvent) -> Option<GameRequest> {
         match key_event.code {
             crossterm::event::KeyCode::Char(c) => {
                 if key_event.modifiers == KeyModifiers::ALT && c == 'r' {
@@ -89,7 +89,7 @@ impl Game {
         }
     }
 
-    pub fn update(&mut self, game_action: GameAction) {
+    pub(crate) fn update(&mut self, game_action: GameAction) {
         match game_action {
             GameAction::InsertChar(c) => {
                 if self.guessing && self.right_guess != Some(true) {
@@ -127,7 +127,7 @@ impl Game {
         }
     }
 
-    pub fn render(&self, frame: &mut Frame, area: Rect) {
+    pub(crate) fn render(&self, frame: &mut Frame, area: Rect) {
         // `area` is the inside of the app's border: body + one line of key hints.
         let [body, footer] =
             Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(area);
