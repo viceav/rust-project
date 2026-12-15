@@ -1,4 +1,4 @@
-use std::{collections::HashSet, time::Instant};
+use std::collections::HashSet;
 
 use futures_util::StreamExt;
 use libp2p::{
@@ -21,13 +21,14 @@ use crate::{
         },
         playback::Playback,
     },
+    clock::Clock,
     protocol::{Audio, MyBehaviour, MyBehaviourEvent, Request, Response},
 };
 
 pub struct Client {
     audio: Audio,
     playback: Playback,
-    start: Instant,
+    clock: Clock,
     admin: String,
     server: Option<PeerId>,
     possible_servers: HashSet<PeerId>,
@@ -45,7 +46,7 @@ impl Client {
         Client {
             audio: Vec::new(),
             playback,
-            start: Instant::now(),
+            clock: Clock::new(),
             admin,
             server: None,
             possible_servers: HashSet::new(),
@@ -76,7 +77,7 @@ impl Client {
                             &server,
                             Request::AnswerRequest {
                                 word: answer,
-                                duration: self.start.elapsed(),
+                                duration: self.clock.elapsed(),
                             },
                         );
                     }
