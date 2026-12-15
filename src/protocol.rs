@@ -18,9 +18,19 @@ pub enum Request {
 
 #[derive(Debug, Serialize, Deserialize)]
 pub enum Response {
-    PairResponse { success: bool },
-    NewGame { word_len: usize, audio: Audio },
-    AnswerResponse { correct: bool },
+    PairResponse {
+        success: bool,
+    },
+    NewGame {
+        word_len: usize,
+        audio: Audio,
+        duration: Duration,
+        previous_word: String,
+        previous_winner: String,
+    },
+    AnswerResponse {
+        correct: bool,
+    },
 }
 
 #[derive(NetworkBehaviour)]

@@ -124,8 +124,22 @@ impl Client {
                                 .await;
                         }
                     }
-                    Response::NewGame { word_len, audio } => {
+                    Response::NewGame {
+                        word_len,
+                        audio,
+                        duration,
+                        previous_word,
+                        previous_winner,
+                    } => {
                         self.audio = audio;
+                        let _ = self
+                            .tx
+                            .send(AppResponse::Game(GameResponse::UpComingGame((
+                                previous_word,
+                                previous_winner,
+                            ))))
+                            .await;
+                        self.clock.sleep(duration).await;
                         let _ = self
                             .tx
                             .send(AppResponse::Game(GameResponse::NewGame(word_len)))
