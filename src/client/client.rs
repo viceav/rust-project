@@ -1,8 +1,11 @@
-use std::time::Instant;
+use std::{collections::HashSet, time::Instant};
 
 use futures_util::StreamExt;
 use libp2p::{
-    PeerId, Swarm, mdns::Event::Discovered, request_response::Event::Message, swarm::SwarmEvent,
+    PeerId, Swarm,
+    mdns::Event::{Discovered, Expired},
+    request_response::Event::Message,
+    swarm::SwarmEvent,
 };
 use tokio::{
     select,
@@ -21,10 +24,11 @@ pub struct Client {
     audio: Audio,
     playback: Playback,
     start: Instant,
-    code: String,
-    swarm: Swarm<MyBehaviour>,
-    server: Option<PeerId>,
     admin: String,
+    code: String,
+    server: Option<PeerId>,
+    possible_servers: HashSet<PeerId>,
+    swarm: Swarm<MyBehaviour>,
     rx: Receiver<OutgoingEvent>,
     tx: Sender<IncomingEvent>,
 }
@@ -39,10 +43,11 @@ impl Client {
             audio: Vec::new(),
             playback,
             start: Instant::now(),
-            code: "".to_string(),
-            swarm: todo!(),
-            server: None,
             admin,
+            code: "".to_string(),
+            server: None,
+            possible_servers: HashSet::new(),
+            swarm: todo!(),
             rx,
             tx,
         }
@@ -80,7 +85,15 @@ impl Client {
             }
             OutgoingEvent::RequestAudioPlayback => {
                 let _ = self.playback.play(self.audio.clone());
-            }
+            } // submitCode
+              // for (peer_id, _) in list {
+              //     self.swarm.behaviour_mut().request_response.send_request(
+              //         &peer_id,
+              //         Request::PairRequest {
+              //             code: self.code.clone(),
+              //         },
+              //     );
+              // }
         }
     }
 
@@ -88,12 +101,12 @@ impl Client {
         match event {
             SwarmEvent::Behaviour(MyBehaviourEvent::Mdns(Discovered(list))) => {
                 for (peer_id, _) in list {
-                    self.swarm.behaviour_mut().request_response.send_request(
-                        &peer_id,
-                        Request::PairRequest {
-                            code: self.code.clone(),
-                        },
-                    );
+                    self.possible_servers.insert(peer_id);
+                }
+            }
+            SwarmEvent::Behaviour(MyBehaviourEvent::Mdns(Expired(list))) => {
+                for (peer_id, _) in list {
+                    self.possible_servers.remove(&peer_id);
                 }
             }
             SwarmEvent::Behaviour(MyBehaviourEvent::RequestResponse(Message {
