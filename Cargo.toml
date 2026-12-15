@@ -14,4 +14,4 @@ reqwest = { version = "0.13.5", features = ["json", "query"] }
 rodio = "0.23.0"
 seahorse = "2.2.0"
 serde = { version = "1.0.230", features = ["derive"] }
-tokio = { version = "1.54.1", features = ["rt", "net", "macros"] }
+tokio = { version = "1.54.1", features = ["rt", "net", "macros", "time"] }
