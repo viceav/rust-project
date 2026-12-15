@@ -26,6 +26,7 @@ enum GameAction {
 }
 
 pub enum GameRequest {
+    SubmitAnswer(String),
     RequestAudioPlayback,
 }
 

@@ -1,3 +1,3 @@
-mod app;
-mod game;
-mod pair;
+pub mod app;
+pub mod game;
+pub mod pair;

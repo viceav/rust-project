@@ -14,8 +14,12 @@ use tokio::{
 
 use crate::{
     client::{
+        app::{
+            app::{AppRequest, AppResponse},
+            game::GameResponse,
+            pair::PairResponse,
+        },
         playback::Playback,
-        tui::{IncomingEvent, OutgoingEvent},
     },
     protocol::{Audio, MyBehaviour, MyBehaviourEvent, Request, Response},
 };
@@ -28,12 +32,12 @@ pub struct Client {
     server: Option<PeerId>,
     possible_servers: HashSet<PeerId>,
     swarm: Swarm<MyBehaviour>,
-    rx: Receiver<OutgoingEvent>,
-    tx: Sender<IncomingEvent>,
+    rx: Receiver<AppRequest>,
+    tx: Sender<AppResponse>,
 }
 
 impl Client {
-    pub fn new(tx: Sender<IncomingEvent>, rx: Receiver<OutgoingEvent>, admin: String) -> Self {
+    pub fn new(tx: Sender<AppResponse>, rx: Receiver<AppRequest>, admin: String) -> Self {
         // setup swarm
         //
         let playback = Playback::new().expect("Failed to initialize audio playback");
@@ -60,30 +64,35 @@ impl Client {
         }
     }
 
-    async fn handle_tui_event(&mut self, event: OutgoingEvent) {
+    async fn handle_tui_event(&mut self, event: AppRequest) {
         match event {
-            OutgoingEvent::SubmitAnswer(answer) => {
-                if let Some(server) = self.server {
-                    self.swarm.behaviour_mut().request_response.send_request(
-                        &server,
-                        Request::AnswerRequest {
-                            word: answer,
-                            duration: self.start.elapsed(),
-                        },
-                    );
+            AppRequest::Game(game_request) => match game_request {
+                super::app::game::GameRequest::RequestAudioPlayback => {
+                    let _ = self.playback.play(self.audio.clone());
                 }
-            }
-            OutgoingEvent::RequestAudioPlayback => {
-                let _ = self.playback.play(self.audio.clone());
-            }
-            OutgoingEvent::PairRequest(code) => {
-                for peer_id in self.possible_servers.iter() {
-                    self.swarm
-                        .behaviour_mut()
-                        .request_response
-                        .send_request(&peer_id, Request::PairRequest { code: code.clone() });
+                super::app::game::GameRequest::SubmitAnswer(answer) => {
+                    if let Some(server) = self.server {
+                        self.swarm.behaviour_mut().request_response.send_request(
+                            &server,
+                            Request::AnswerRequest {
+                                word: answer,
+                                duration: self.start.elapsed(),
+                            },
+                        );
+                    }
                 }
-            }
+            },
+            AppRequest::Pair(pair_request) => match pair_request {
+                super::app::pair::PairRequest::Code(code) => {
+                    for peer_id in self.possible_servers.iter() {
+                        self.swarm
+                            .behaviour_mut()
+                            .request_response
+                            .send_request(&peer_id, Request::PairRequest { code: code.clone() });
+                    }
+                }
+                _ => {}
+            },
         }
     }
 
@@ -108,15 +117,24 @@ impl Client {
                     Response::PairResponse { success } => {
                         if success {
                             self.server = Some(peer);
-                            // self.tx.send(IncomingEvent::PairSuccess).await;
+                            let _ = self
+                                .tx
+                                .send(AppResponse::Pair(PairResponse::Paired(success)))
+                                .await;
                         }
                     }
                     Response::NewGame { word_len, audio } => {
                         self.audio = audio;
-                        self.tx.send(IncomingEvent::NewGame(word_len)).await;
+                        let _ = self
+                            .tx
+                            .send(AppResponse::Game(GameResponse::NewGame(word_len)))
+                            .await;
                     }
                     Response::AnswerResponse { correct } => {
-                        self.tx.send(IncomingEvent::AnswerResult(correct)).await;
+                        let _ = self
+                            .tx
+                            .send(AppResponse::Game(GameResponse::AnswerResult(correct)))
+                            .await;
                     }
                 },
                 _ => {}
