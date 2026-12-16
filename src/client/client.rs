@@ -124,7 +124,15 @@ impl Client {
                                 .await;
                         }
                     }
-                    Response::NewGame {
+                    Response::AnswerResponse { correct } => {
+                        let _ = self
+                            .tx
+                            .send(AppResponse::Game(GameResponse::AnswerResult(correct)))
+                            .await;
+                    }
+                },
+                libp2p::request_response::Message::Request { request, .. } => match request {
+                    Request::NewGame {
                         word_len,
                         audio,
                         duration,
@@ -145,14 +153,8 @@ impl Client {
                             .send(AppResponse::Game(GameResponse::NewGame(word_len)))
                             .await;
                     }
-                    Response::AnswerResponse { correct } => {
-                        let _ = self
-                            .tx
-                            .send(AppResponse::Game(GameResponse::AnswerResult(correct)))
-                            .await;
-                    }
+                    _ => {}
                 },
-                _ => {}
             },
             _ => {}
         }
