@@ -1,2 +1,2 @@
-mod audio;
-mod words;
+pub mod audio;
+pub mod words;

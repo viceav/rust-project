@@ -1,2 +1,2 @@
-mod audio;
+pub mod audio;
 mod models;

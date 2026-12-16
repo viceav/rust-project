@@ -11,15 +11,11 @@ pub type Audio = Vec<u8>;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub enum Request {
-    PairRequest { code: String },
-    StartGame { admin: String },
-    AnswerRequest { word: String, duration: Duration },
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub enum Response {
-    PairResponse {
-        success: bool,
+    PairRequest {
+        code: String,
+    },
+    StartGame {
+        admin: String,
     },
     NewGame {
         word_len: usize,
@@ -28,9 +24,16 @@ pub enum Response {
         previous_word: String,
         previous_winner: String,
     },
-    AnswerResponse {
-        correct: bool,
+    AnswerRequest {
+        word: String,
+        duration: Duration,
     },
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub enum Response {
+    PairResponse { success: bool },
+    AnswerResponse { correct: bool },
 }
 
 #[derive(NetworkBehaviour)]

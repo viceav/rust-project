@@ -1,2 +1,2 @@
 mod models;
-mod words;
+pub mod words;
