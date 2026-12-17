@@ -108,57 +108,82 @@ impl Pair {
         let [body, footer] =
             Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(area);
 
-        // ── Body: title, input box and status, centered as a block ─────────
-        let [title_area, _, input_area, _, status_area] = Layout::vertical([
+        // ── Body: title, both input boxes and status, centered as a block ──
+        let [title_area, _, code_area, player_area, _, status_area] = Layout::vertical([
             Constraint::Length(1),
             Constraint::Length(1),
+            Constraint::Length(3),
             Constraint::Length(3),
             Constraint::Length(1),
             Constraint::Length(1),
         ])
-        .areas(body.centered_vertically(Constraint::Length(7)));
+        .areas(body.centered_vertically(Constraint::Length(10)));
 
-        frame.render_widget(
-            Line::from("Enter the pairing code").bold().centered(),
-            title_area,
-        );
+        frame.render_widget(Line::from("Join a game").bold().centered(), title_area);
 
-        // Input box: grows with the code, at least 24 columns wide.
+        // Both boxes share a width: they grow with the longest value, at least 24 columns.
         let code = Line::from(self.code.as_str());
-        let code_width = code.width() as u16;
-        let input_area =
-            input_area.centered_horizontally(Constraint::Length(code_width.max(20) + 4));
-        let input_block = Block::bordered().border_type(BorderType::Rounded);
-        let input_inner = input_block.inner(input_area);
-        let input = match self.paired {
-            Some(true) => Paragraph::new(code.green().bold()),
-            _ => Paragraph::new(code),
-        };
-        frame.render_widget(input.block(input_block), input_area);
+        let player = Line::from(self.player.as_str());
+        let box_width = code.width().max(player.width()).max(20) as u16 + 4;
 
-        let status = match self.paired {
-            None => Line::from("Type the code shown by the server").dark_gray(),
-            Some(false) => Line::from("✗ Invalid code, try again").red().bold(),
-            Some(true) => Line::from("✓ Paired! Press Enter to start").green().bold(),
+        let paired = self.paired == Some(true);
+        let code_focused = !paired && matches!(self.field, Field::Code);
+        let player_focused = !paired && matches!(self.field, Field::Player);
+
+        // Draws one labeled input box; the focused one gets a highlighted border
+        // and the terminal cursor at the end of its text.
+        let mut input_box = |label: &str, value: Line, focused: bool, area: Rect| {
+            let area = area.centered_horizontally(Constraint::Length(box_width));
+            let mut block = Block::bordered()
+                .border_type(BorderType::Rounded)
+                .title(format!(" {label} "));
+            block = if focused {
+                block.cyan()
+            } else {
+                block.dark_gray()
+            };
+            let inner = block.inner(area);
+            let width = value.width() as u16;
+            let value = if paired {
+                value.green().bold()
+            } else {
+                value.white()
+            };
+            frame.render_widget(Paragraph::new(value).block(block), area);
+
+            if focused {
+                let x = (inner.x + width).min(inner.right().saturating_sub(1));
+                frame.set_cursor_position(Position::new(x, inner.y));
+            }
+        };
+        input_box("Pairing code", code, code_focused, code_area);
+        input_box("Player name", player, player_focused, player_area);
+
+        let status = match (self.paired, &self.field) {
+            (Some(true), _) => Line::from("✓ Paired! Waiting for the game to start…")
+                .green()
+                .bold(),
+            (Some(false), _) => Line::from("✗ Invalid code, try again").red().bold(),
+            (None, Field::Code) => Line::from("Type the code shown by the server").dark_gray(),
+            (None, Field::Player) => {
+                Line::from("Choose the name other players will see").dark_gray()
+            }
         };
         frame.render_widget(status.centered(), status_area);
 
-        // ── Cursor: at the end of the code while it can still be edited ────
-        if self.paired != Some(true) {
-            let x = (input_inner.x + code_width).min(input_inner.right().saturating_sub(1));
-            frame.set_cursor_position(Position::new(x, input_inner.y));
-        }
-
-        // ── Footer: key hints ──────────────────────────────────────────────
-        let hints = match self.paired {
-            Some(true) => Line::from(vec![Span::from(" Enter ").reversed(), Span::from(" start")]),
-            _ => Line::from(vec![
+        // ── Footer: key hints for the focused field ────────────────────────
+        let enter_hint = match self.field {
+            Field::Code => " next  ",
+            Field::Player => " join  ",
+        };
+        if !paired {
+            let hints = Line::from(vec![
                 Span::from(" Enter ").reversed(),
-                Span::from(" submit  "),
+                Span::from(enter_hint),
                 Span::from(" Backspace ").reversed(),
                 Span::from(" delete"),
-            ]),
-        };
-        frame.render_widget(hints.centered(), footer);
+            ]);
+            frame.render_widget(hints.centered(), footer);
+        }
     }
 }
