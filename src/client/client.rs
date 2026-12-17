@@ -84,12 +84,15 @@ impl Client {
                 }
             },
             AppRequest::Pair(pair_request) => match pair_request {
-                super::app::pair::PairRequest::Code(code) => {
+                super::app::pair::PairRequest::Code((code, player)) => {
                     for peer_id in self.possible_servers.iter() {
-                        self.swarm
-                            .behaviour_mut()
-                            .request_response
-                            .send_request(&peer_id, Request::PairRequest { code: code.clone() });
+                        self.swarm.behaviour_mut().request_response.send_request(
+                            &peer_id,
+                            Request::PairRequest {
+                                code: code.clone(),
+                                player: player.clone(),
+                            },
+                        );
                     }
                 }
                 _ => {}

@@ -13,6 +13,7 @@ pub type Audio = Vec<u8>;
 pub enum Request {
     PairRequest {
         code: String,
+        player: String,
     },
     StartGame {
         admin: String,

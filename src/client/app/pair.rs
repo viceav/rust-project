@@ -7,15 +7,21 @@ use ratatui::{
     widgets::{Block, BorderType, Paragraph},
 };
 
+enum Field {
+    Code,
+    Player,
+}
+
 enum PairAction {
     InsertChar(char),
     DeleteChar,
+    Enter,
     Done,
     Retry,
 }
 
 pub enum PairRequest {
-    Code(String),
+    Code((String, String)),
     Done,
 }
 
@@ -25,6 +31,8 @@ pub enum PairResponse {
 
 pub(crate) struct Pair {
     code: String,
+    player: String,
+    field: Field,
     paired: Option<bool>,
 }
 
@@ -32,6 +40,8 @@ impl Pair {
     pub(crate) fn new() -> Self {
         Pair {
             code: String::new(),
+            player: String::new(),
+            field: Field::Code,
             paired: None,
         }
     }
@@ -50,34 +60,46 @@ impl Pair {
 
     pub(crate) fn handle_key_event(&mut self, key_event: KeyEvent) -> Option<PairRequest> {
         match key_event.code {
-            crossterm::event::KeyCode::Char(c) => {
-                self.update(PairAction::InsertChar(c));
-                None
-            }
-            crossterm::event::KeyCode::Backspace => {
-                self.update(PairAction::DeleteChar);
-                None
-            }
-            crossterm::event::KeyCode::Enter => todo!(),
+            crossterm::event::KeyCode::Char(c) => self.update(PairAction::InsertChar(c)),
+            crossterm::event::KeyCode::Backspace => self.update(PairAction::DeleteChar),
+            crossterm::event::KeyCode::Enter => self.update(PairAction::Enter),
             _ => None,
         }
     }
 
-    pub(crate) fn update(&mut self, pair_action: PairAction) {
+    pub(crate) fn update(&mut self, pair_action: PairAction) -> Option<PairRequest> {
         match pair_action {
             PairAction::InsertChar(c) => {
-                self.code.push(c);
+                match self.field {
+                    Field::Code => self.code.push(c),
+                    Field::Player => self.player.push(c),
+                }
+                None
             }
             PairAction::DeleteChar => {
-                self.code.pop();
+                match self.field {
+                    Field::Code => self.code.pop(),
+                    Field::Player => self.player.pop(),
+                };
+                None
             }
             PairAction::Done => {
                 self.paired = Some(true);
+                None
             }
             PairAction::Retry => {
                 self.code.clear();
                 self.paired = Some(false);
+                self.field = Field::Code;
+                None
             }
+            PairAction::Enter => match self.field {
+                Field::Code => {
+                    self.field = Field::Player;
+                    None
+                }
+                Field::Player => Some(PairRequest::Code((self.code.clone(), self.player.clone()))),
+            },
         }
     }
 
