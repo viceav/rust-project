@@ -1,7 +1,10 @@
 use dotenv::{dotenv, var};
 use std::{collections::HashMap, time::Duration};
 
-use crate::server::api::{audio::audio::AudioHandler, words::words::WordHandler};
+use crate::{
+    protocol::Audio,
+    server::api::{audio::audio::AudioHandler, words::words::WordHandler},
+};
 
 const WORD_BASE_URL: &str = "WORD_BASE_URL";
 const WORD_EDITION: &str = "WORD_EDITION";
@@ -30,5 +33,44 @@ impl Game {
             word_handler: WordHandler::new(&word_base_url, &word_edition),
             audio_handler: AudioHandler::new(&audio_base_url),
         }
+    }
+
+    pub fn start_game(&mut self, admin: String) -> bool {
+        if admin == self.admin { true } else { false }
+    }
+
+    pub fn submit_guess(&mut self, player: String, guess: (String, Duration)) -> bool {
+        if self.word == guess.0 {
+            self.player_guesses.insert(player, guess);
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn game_winner(&mut self) -> (String, String) {
+        let mut winner = String::new();
+        let mut best_time = Duration::MAX;
+
+        for (player, (_guess, time)) in &self.player_guesses {
+            if *time < best_time {
+                best_time = *time;
+                winner = player.clone();
+            }
+        }
+
+        self.player_guesses.clear();
+        (winner, self.word.clone())
+    }
+
+    pub async fn new_round(&mut self) -> (String, Audio) {
+        let word = self.word_handler.new_word().await.unwrap();
+        let audio = self
+            .audio_handler
+            .get_audio(&word.audio_filename)
+            .await
+            .unwrap();
+
+        (word.word, audio)
     }
 }
