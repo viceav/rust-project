@@ -1,9 +1,5 @@
-use std::{
-    collections::{HashMap, HashSet},
-    time::Duration,
-};
+use std::collections::HashSet;
 
-use dotenv::{dotenv, var};
 use libp2p::{PeerId, Swarm, request_response::Event::Message, swarm::SwarmEvent};
 
 use crate::{
@@ -15,28 +11,17 @@ use crate::{
     },
 };
 
-const WORD_BASE_URL: &str = "WORD_BASE_URL";
-const WORD_EDITION: &str = "WORD_EDITION";
-const AUDIO_BASE_URL: &str = "AUDIO_BASE_URL";
-
 pub struct Server {
     clock: Clock,
     game: Game,
     code: String,
+    pairing: bool,
     clients: HashSet<PeerId>,
     swarm: Swarm<MyBehaviour>,
-    word_handler: WordHandler,
-    audio_handler: AudioHandler,
 }
 
 impl Server {
     pub fn new(admin: String) -> (Self, String) {
-        let _ = dotenv();
-
-        let word_base_url = var(WORD_BASE_URL).expect(WORD_BASE_URL);
-        let word_edition = var(WORD_EDITION).expect(WORD_EDITION);
-        let audio_base_url = var(AUDIO_BASE_URL).expect(AUDIO_BASE_URL);
-
         let code = Server::generate_code();
 
         (
@@ -44,10 +29,9 @@ impl Server {
                 clock: Clock::new(),
                 game: Game::new(admin),
                 code: code,
+                pairing: true,
                 clients: HashSet::new(),
                 swarm: todo!(),
-                word_handler: WordHandler::new(&word_base_url, &word_edition),
-                audio_handler: AudioHandler::new(&audio_base_url),
             },
             code,
         )
@@ -73,22 +57,28 @@ impl Server {
                     request, channel, ..
                 } => match request {
                     protocol::Request::PairRequest { code } => {
-                        let success: bool;
+                        if self.pairing {
+                            let success: bool;
 
-                        if self.code == code {
-                            success = true;
-                            self.clients.insert(peer);
-                        } else {
-                            success = false;
+                            if self.code == code {
+                                success = true;
+                                self.clients.insert(peer);
+                            } else {
+                                success = false;
+                            }
+
+                            let _ = self
+                                .swarm
+                                .behaviour_mut()
+                                .request_response
+                                .send_response(channel, Response::PairResponse { success });
                         }
-
-                        let _ = self
-                            .swarm
-                            .behaviour_mut()
-                            .request_response
-                            .send_response(channel, Response::PairResponse { success });
                     }
-                    Request::StartGame { admin } => self.game.start_game(admin),
+                    Request::StartGame { admin } => {
+                        if self.game.start_game(admin) {
+                            self.pairing = false;
+                        };
+                    }
                     Request::AnswerRequest { word, duration } => todo!(),
                     _ => {}
                 },

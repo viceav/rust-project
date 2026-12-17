@@ -1,33 +1,34 @@
+use dotenv::{dotenv, var};
 use std::{collections::HashMap, time::Duration};
 
-use libp2p::PeerId;
+use crate::server::api::{audio::audio::AudioHandler, words::words::WordHandler};
 
-use crate::clock::Clock;
+const WORD_BASE_URL: &str = "WORD_BASE_URL";
+const WORD_EDITION: &str = "WORD_EDITION";
+const AUDIO_BASE_URL: &str = "AUDIO_BASE_URL";
 
 pub struct Game {
     admin: String,
-    playing: bool,
     word: String,
     player_guesses: HashMap<String, (String, Duration)>,
+    word_handler: WordHandler,
+    audio_handler: AudioHandler,
 }
 
 impl Game {
     pub fn new(admin: String) -> Self {
+        let _ = dotenv();
+
+        let word_base_url = var(WORD_BASE_URL).expect(WORD_BASE_URL);
+        let word_edition = var(WORD_EDITION).expect(WORD_EDITION);
+        let audio_base_url = var(AUDIO_BASE_URL).expect(AUDIO_BASE_URL);
+
         Game {
             admin,
-            playing: false,
             word: String::new(),
             player_guesses: HashMap::new(),
+            word_handler: WordHandler::new(&word_base_url, &word_edition),
+            audio_handler: AudioHandler::new(&audio_base_url),
         }
-    }
-
-    pub fn start_game(&mut self, admin: String) {
-        if admin == self.admin {
-            self.playing = true;
-        }
-    }
-
-    pub fn add_guess(&mut self, player: String, guess: (String, Duration)) {
-        self.player_guesses.insert(player, guess);
     }
 }
