@@ -4,7 +4,12 @@ use std::{
 };
 
 use futures_util::StreamExt;
-use libp2p::{PeerId, Swarm, request_response::Event::Message, swarm::SwarmEvent};
+use libp2p::{
+    PeerId, StreamProtocol, Swarm, SwarmBuilder, mdns, noise,
+    request_response::{self, Event::Message, ProtocolSupport},
+    swarm::SwarmEvent,
+    tcp, yamux,
+};
 use tokio::{
     select,
     sync::mpsc::{Receiver, Sender},
@@ -31,7 +36,7 @@ pub struct Server {
 }
 
 impl Server {
-    pub fn new(admin: String) -> (Self, String) {
+    pub fn new(admin: String) -> Result<(Self, String), Box<dyn std::error::Error>> {
         let code = Server::generate_code();
         let (clock_tx, clock_rx) = tokio::sync::mpsc::channel::<ClockRequest>(1);
         let (server_tx, server_rx) = tokio::sync::mpsc::channel::<ClockResponse>(1);
@@ -41,23 +46,53 @@ impl Server {
             clock.run().await;
         });
 
-        (
+        let swarm = SwarmBuilder::with_new_identity()
+            .with_tokio()
+            .with_tcp(
+                tcp::Config::default(),
+                noise::Config::new,
+                yamux::Config::default,
+            )?
+            .with_behaviour(|key| {
+                let mdns = mdns::tokio::Behaviour::new(
+                    mdns::Config::default(),
+                    key.public().to_peer_id(),
+                )?;
+
+                let request_response = request_response::json::Behaviour::new(
+                    [(
+                        StreamProtocol::new("/spelling-game/1.0"),
+                        ProtocolSupport::Full,
+                    )],
+                    request_response::Config::default(),
+                );
+
+                Ok(MyBehaviour {
+                    mdns,
+                    request_response,
+                })
+            })?
+            .build();
+
+        Ok((
             Server {
                 game: Game::new(admin),
-                code: code,
+                code: code.clone(),
                 pairing: true,
                 receiving_answers: false,
                 first_received: false,
                 clients: HashMap::new(),
-                swarm: todo!(),
+                swarm,
                 rx: server_rx,
                 tx: clock_tx,
             },
             code,
-        )
+        ))
     }
 
-    pub async fn run(&mut self) {
+    pub async fn run(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+        self.swarm.listen_on("/ip4/0.0.0.0/tcp/0".parse()?)?;
+
         loop {
             select! {
                 Some(clock_event) = self.rx.recv() => self.handle_clock_event(clock_event).await,

@@ -2,10 +2,15 @@ use std::collections::HashSet;
 
 use futures_util::StreamExt;
 use libp2p::{
-    PeerId, Swarm,
-    mdns::Event::{Discovered, Expired},
-    request_response::Event::Message,
+    PeerId, StreamProtocol, Swarm, SwarmBuilder,
+    mdns::{
+        self, Config,
+        Event::{Discovered, Expired},
+    },
+    noise,
+    request_response::{self, Event::Message, ProtocolSupport},
     swarm::SwarmEvent,
+    tcp, yamux,
 };
 use tokio::{
     select,
@@ -38,25 +43,57 @@ pub struct Client {
 }
 
 impl Client {
-    pub fn new(tx: Sender<AppResponse>, rx: Receiver<AppRequest>, admin: String) -> Self {
-        // setup swarm
-        //
+    pub fn new(
+        tx: Sender<AppResponse>,
+        rx: Receiver<AppRequest>,
+        admin: String,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
+        let swarm = SwarmBuilder::with_new_identity()
+            .with_tokio()
+            .with_tcp(
+                tcp::Config::default(),
+                noise::Config::new,
+                yamux::Config::default,
+            )?
+            .with_behaviour(|key| {
+                let mdns = mdns::tokio::Behaviour::new(
+                    mdns::Config::default(),
+                    key.public().to_peer_id(),
+                )?;
+
+                let request_response = request_response::json::Behaviour::new(
+                    [(
+                        StreamProtocol::new("/spelling-game/1.0"),
+                        ProtocolSupport::Full,
+                    )],
+                    request_response::Config::default(),
+                );
+
+                Ok(MyBehaviour {
+                    mdns,
+                    request_response,
+                })
+            })?
+            .build();
+
         let playback = Playback::new().expect("Failed to initialize audio playback");
 
-        Client {
+        Ok(Client {
             audio: Vec::new(),
             playback,
             clock: Clock::new(),
             admin,
             server: None,
             possible_servers: HashSet::new(),
-            swarm: todo!(),
+            swarm,
             rx,
             tx,
-        }
+        })
     }
 
-    async fn run(&mut self) {
+    pub async fn run(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+        self.swarm.listen_on("/ip4/0.0.0.0/tcp/0".parse()?)?;
+
         loop {
             select! {
                 Some(event) = self.rx.recv() => self.handle_tui_event(event).await,
