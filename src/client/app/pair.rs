@@ -84,15 +84,31 @@ impl Pair {
         match pair_action {
             PairAction::InsertChar(c) => {
                 match self.field {
-                    Field::Code => self.code.push(c),
-                    Field::Player => self.player.push(c),
+                    Field::Code => {
+                        if self.code.len() < 6 {
+                            self.code.push(c)
+                        }
+                    }
+                    Field::Player => {
+                        if self.player.len() < 6 {
+                            self.player.push(c)
+                        }
+                    }
                 }
                 None
             }
             PairAction::DeleteChar => {
                 match self.field {
-                    Field::Code => self.code.pop(),
-                    Field::Player => self.player.pop(),
+                    Field::Code => {
+                        self.code.pop();
+                    }
+                    Field::Player => {
+                        if !self.player.is_empty() {
+                            self.player.pop();
+                        } else {
+                            self.field = Field::Code;
+                        }
+                    }
                 };
                 None
             }
