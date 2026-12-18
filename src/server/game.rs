@@ -40,12 +40,16 @@ impl Game {
     }
 
     pub fn submit_guess(&mut self, player: String, guess: (String, Duration)) -> bool {
-        if self.word == guess.0 {
+        if self.word == guess.0.to_lowercase() {
             self.player_guesses.insert(player, guess);
             true
         } else {
             false
         }
+    }
+
+    pub fn is_current_word(&self, word: &str) -> bool {
+        self.word == word.to_lowercase()
     }
 
     pub fn game_winner(&mut self) -> (String, String) {
@@ -63,15 +67,17 @@ impl Game {
         (winner, self.word.clone())
     }
 
-    pub async fn new_round(&mut self) -> (String, Audio) {
+    pub async fn new_round(&mut self) -> (usize, Audio) {
         // TODO: Handle errors properly
         let word = self.word_handler.new_word().await;
+        self.word = word.word.clone().to_lowercase();
+
         let audio = self
             .audio_handler
             .get_audio(&word.audio_filename)
             .await
             .unwrap();
 
-        (word.word, audio)
+        (self.word.chars().count(), audio)
     }
 }
