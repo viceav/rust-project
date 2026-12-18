@@ -11,7 +11,8 @@ pub struct Playback {
 
 impl Playback {
     pub fn new() -> Result<Self, Box<dyn Error>> {
-        let handle = DeviceSinkBuilder::open_default_sink()?;
+        let mut handle = DeviceSinkBuilder::open_default_sink()?;
+        handle.log_on_drop(false);
         let player = Player::connect_new(&handle.mixer());
         Ok(Playback {
             handle: handle,
