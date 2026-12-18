@@ -3072,7 +3072,6 @@ dependencies = [
 name = "project"
 version = "0.1.0"
 dependencies = [
- "bytes",
  "crossterm",
  "dotenv",
  "futures-util",

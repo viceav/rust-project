@@ -1,4 +1,4 @@
-mod client;
+pub mod client;
 mod clock;
 mod protocol;
-mod server;
+pub mod server;

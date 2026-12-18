@@ -1,4 +1,4 @@
 mod app;
 mod client;
-mod controller;
+pub mod controller;
 mod playback;
