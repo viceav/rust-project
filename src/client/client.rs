@@ -34,7 +34,6 @@ pub struct Client {
     audio: Audio,
     playback: Playback,
     clock: Clock,
-    admin: String,
     server: Option<PeerId>,
     possible_servers: HashSet<PeerId>,
     swarm: Swarm<MyBehaviour>,
@@ -46,7 +45,6 @@ impl Client {
     pub fn new(
         tx: Sender<AppResponse>,
         rx: Receiver<AppRequest>,
-        admin: String,
     ) -> Result<Self, Box<dyn std::error::Error>> {
         let swarm = SwarmBuilder::with_new_identity()
             .with_tokio()
@@ -82,7 +80,6 @@ impl Client {
             audio: Vec::new(),
             playback,
             clock: Clock::new(),
-            admin,
             server: None,
             possible_servers: HashSet::new(),
             swarm,
@@ -134,6 +131,14 @@ impl Client {
                 }
                 _ => {}
             },
+            AppRequest::StartGame(admin) => {
+                if let Some(server) = self.server {
+                    self.swarm
+                        .behaviour_mut()
+                        .request_response
+                        .send_request(&server, Request::StartGame { admin });
+                }
+            }
         }
     }
 

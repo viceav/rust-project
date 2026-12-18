@@ -18,7 +18,7 @@ impl Controller {
         }
 
         let tui = App::new(client_tx, tui_rx, admin);
-        let client = Client::new(tui_tx, client_rx, admin_str);
+        let client = Client::new(tui_tx, client_rx);
 
         // setup client in the background
     }

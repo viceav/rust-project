@@ -55,13 +55,17 @@ impl Pair {
         }
     }
 
-    pub(crate) fn handle_client_event(&mut self, client_event: PairResponse) {
+    pub(crate) fn handle_client_event(
+        &mut self,
+        client_event: PairResponse,
+    ) -> Option<PairRequest> {
         match client_event {
             PairResponse::Paired(done) => {
                 if done {
-                    self.update(PairAction::Done);
+                    Some(self.update(PairAction::Done).unwrap())
                 } else {
                     self.update(PairAction::Retry);
+                    None
                 }
             }
         }
@@ -94,7 +98,7 @@ impl Pair {
             }
             PairAction::Done => {
                 self.paired = Some(true);
-                None
+                Some(PairRequest::Done)
             }
             PairAction::Retry => {
                 self.code.clear();

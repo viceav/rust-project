@@ -75,7 +75,7 @@ impl Game {
         match key_event.code {
             crossterm::event::KeyCode::Char(c) => {
                 if key_event.modifiers == KeyModifiers::ALT && c == 'r' {
-                    todo!()
+                    return Some(GameRequest::RequestAudioPlayback);
                 }
                 self.update(GameAction::InsertChar(c));
                 None
@@ -84,7 +84,9 @@ impl Game {
                 self.update(GameAction::DeleteChar);
                 None
             }
-            crossterm::event::KeyCode::Enter => todo!(),
+            crossterm::event::KeyCode::Enter => {
+                return Some(GameRequest::SubmitAnswer(self.guess.clone()));
+            }
             _ => None,
         }
     }

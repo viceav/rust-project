@@ -98,15 +98,27 @@ impl App {
                         }
                     }
                 },
-                Some(controller_event) = self.rx.recv() =>  self.handle_client_event(controller_event),
+                Some(controller_event) = self.rx.recv() =>  {
+                    if let Some(app_request) = self.handle_client_event(controller_event) {
+                            self.handle_app_request(app_request).await;
+                    }
+                },
             };
         }
     }
 
-    fn handle_client_event(&mut self, event: AppResponse) {
+    fn handle_client_event(&mut self, event: AppResponse) -> Option<AppRequest> {
         match event {
-            AppResponse::Game(game_response) => self.game.handle_client_event(game_response),
-            AppResponse::Pair(pair_response) => self.pair.handle_client_event(pair_response),
+            AppResponse::Game(game_response) => {
+                self.game.handle_client_event(game_response);
+                None
+            }
+            AppResponse::Pair(pair_response) => {
+                if let Some(request) = self.pair.handle_client_event(pair_response) {
+                    return Some(AppRequest::Pair(request));
+                }
+                None
+            }
         }
     }
 
