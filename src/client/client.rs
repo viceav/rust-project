@@ -161,13 +161,11 @@ impl Client {
             })) => match message {
                 libp2p::request_response::Message::Response { response, .. } => match response {
                     Response::PairResponse { success } => {
-                        if success {
-                            self.server = Some(peer);
-                            let _ = self
-                                .tx
-                                .send(AppResponse::Pair(PairResponse::Paired(success)))
-                                .await;
-                        }
+                        self.server = Some(peer);
+                        let _ = self
+                            .tx
+                            .send(AppResponse::Pair(PairResponse::Paired(success)))
+                            .await;
                     }
                     Response::AnswerResponse { correct } => {
                         let _ = self
