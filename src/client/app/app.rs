@@ -40,6 +40,7 @@ pub enum AppRequest {
 enum AppAction {
     ChangeScreen(CurrentScreen),
     StartGame,
+    Quit,
 }
 
 pub struct App {
@@ -49,6 +50,7 @@ pub struct App {
     current_screen: CurrentScreen,
     rx: Receiver<AppResponse>,
     tx: Sender<AppRequest>,
+    quit: bool,
 }
 
 impl App {
@@ -78,6 +80,7 @@ impl App {
             current_screen: CurrentScreen::Pair,
             rx,
             tx,
+            quit: false,
         }
     }
 
@@ -88,6 +91,10 @@ impl App {
         let mut event_stream = EventStream::new();
 
         loop {
+            if self.quit {
+                break Ok(true);
+            }
+
             terminal.draw(|f| self.render(f))?;
 
             tokio::select! {
@@ -123,6 +130,12 @@ impl App {
     }
 
     fn handle_key_event(&mut self, key: KeyEvent) -> Option<AppRequest> {
+        match key.code {
+            crossterm::event::KeyCode::Esc => {
+                self.update(AppAction::Quit);
+            }
+            _ => {}
+        };
         let app_request = match self.current_screen {
             CurrentScreen::Game => {
                 if let Some(request) = self.game.handle_key_event(key) {
@@ -173,6 +186,10 @@ impl App {
             AppAction::StartGame => {
                 self.update(AppAction::ChangeScreen(CurrentScreen::Game));
                 Some(AppRequest::StartGame(self.admin.clone().unwrap().1))
+            }
+            AppAction::Quit => {
+                self.quit = true;
+                None
             }
         }
     }
