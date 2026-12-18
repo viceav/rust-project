@@ -164,7 +164,13 @@ impl Server {
                                     ))
                                     .await;
                             }
-                            self.game.submit_guess(player.to_string(), (word, duration));
+                            let correct =
+                                self.game.submit_guess(player.to_string(), (word, duration));
+                            let _ = self
+                                .swarm
+                                .behaviour_mut()
+                                .request_response
+                                .send_response(channel, Response::AnswerResponse { correct });
                         }
                     }
                     _ => {}
