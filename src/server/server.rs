@@ -143,7 +143,12 @@ impl Server {
                             self.pairing = false;
                             self.receiving_answers = true;
                             let (word, audio) = self.game.new_round().await;
-                            self.send_game_to_peers(word.len(), audio, String::new(), String::new())
+                            self.send_game_to_peers(
+                                word.chars().count(),
+                                audio,
+                                String::new(),
+                                String::new(),
+                            )
                         };
                     }
                     Request::AnswerRequest { word, duration } => {
@@ -177,7 +182,7 @@ impl Server {
                 self.receiving_answers = false;
                 let (winner, word) = self.game.game_winner();
                 let (new_word, audio) = self.game.new_round().await;
-                self.send_game_to_peers(new_word.len(), audio, word, winner);
+                self.send_game_to_peers(new_word.chars().count(), audio, word, winner);
             }
         }
     }

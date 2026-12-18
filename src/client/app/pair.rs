@@ -85,12 +85,12 @@ impl Pair {
             PairAction::InsertChar(c) => {
                 match self.field {
                     Field::Code => {
-                        if self.code.len() < 6 {
+                        if self.code.chars().count() < 6 {
                             self.code.push(c)
                         }
                     }
                     Field::Player => {
-                        if self.player.len() < 6 {
+                        if self.player.chars().count() < 6 {
                             self.player.push(c)
                         }
                     }
