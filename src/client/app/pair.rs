@@ -103,10 +103,10 @@ impl Pair {
                         self.code.pop();
                     }
                     Field::Player => {
-                        if !self.player.is_empty() {
-                            self.player.pop();
-                        } else {
+                        if self.player.is_empty() && !self.admin {
                             self.field = Field::Code;
+                        } else {
+                            self.player.pop();
                         }
                     }
                 };
