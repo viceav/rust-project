@@ -22,6 +22,7 @@ use crate::client::app::{
 enum CurrentScreen {
     Pair,
     Game,
+    Admin,
 }
 
 pub enum AppResponse {
@@ -32,28 +33,47 @@ pub enum AppResponse {
 pub enum AppRequest {
     Game(GameRequest),
     Pair(PairRequest),
+    StartGame(String),
 }
 
 enum AppAction {
     ChangeScreen(CurrentScreen),
+    StartGame,
 }
 
 pub struct App {
     game: Game,
     pair: Pair,
+    admin: Option<(String, String)>,
     current_screen: CurrentScreen,
     rx: Receiver<AppResponse>,
     tx: Sender<AppRequest>,
 }
 
 impl App {
-    pub fn new(tx: Sender<AppRequest>, rx: Receiver<AppResponse>) -> Self {
+    pub fn new(
+        tx: Sender<AppRequest>,
+        rx: Receiver<AppResponse>,
+        admin: Option<(String, String)>,
+    ) -> Self {
+        let code: String;
+        let admin_bool: bool;
+
+        if let Some(admin) = admin.clone() {
+            code = admin.0;
+            admin_bool = true;
+        } else {
+            code = String::new();
+            admin_bool = false;
+        }
+
         let game = Game::new();
-        let pair = Pair::new();
+        let pair = Pair::new(code, admin_bool);
 
         App {
             game,
             pair,
+            admin: admin,
             current_screen: CurrentScreen::Pair,
             rx,
             tx,
@@ -103,6 +123,10 @@ impl App {
                 }
                 None
             }
+            CurrentScreen::Admin => match key.code {
+                crossterm::event::KeyCode::Enter => self.update(AppAction::StartGame),
+                _ => None,
+            },
         };
         app_request
     }
@@ -110,7 +134,13 @@ impl App {
     async fn handle_app_request(&mut self, request: AppRequest) {
         match request {
             AppRequest::Pair(pair_request) => match pair_request {
-                PairRequest::Done => self.update(AppAction::ChangeScreen(CurrentScreen::Game)),
+                PairRequest::Done => {
+                    if self.admin.is_some() {
+                        self.update(AppAction::ChangeScreen(CurrentScreen::Admin));
+                    } else {
+                        self.update(AppAction::ChangeScreen(CurrentScreen::Game));
+                    }
+                }
                 _ => {
                     let _ = self.tx.send(AppRequest::Pair(pair_request)).await;
                 }
@@ -121,10 +151,15 @@ impl App {
         }
     }
 
-    fn update(&mut self, app_action: AppAction) {
+    fn update(&mut self, app_action: AppAction) -> Option<AppRequest> {
         match app_action {
             AppAction::ChangeScreen(current_screen) => {
                 self.current_screen = current_screen;
+                None
+            }
+            AppAction::StartGame => {
+                self.update(AppAction::ChangeScreen(CurrentScreen::Game));
+                Some(AppRequest::StartGame(self.admin.clone().unwrap().1))
             }
         }
     }

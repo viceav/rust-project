@@ -33,15 +33,24 @@ pub(crate) struct Pair {
     code: String,
     player: String,
     field: Field,
+    admin: bool,
     paired: Option<bool>,
 }
 
 impl Pair {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(code: String, admin: bool) -> Self {
+        let field: Field;
+        if !code.is_empty() {
+            field = Field::Player;
+        } else {
+            field = Field::Code;
+        }
+
         Pair {
-            code: String::new(),
+            code,
             player: String::new(),
-            field: Field::Code,
+            field,
+            admin,
             paired: None,
         }
     }
