@@ -117,23 +117,32 @@ impl Pair {
         let [body, footer] =
             Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(area);
 
-        // ── Body: title, both input boxes and status, centered as a block ──
+        // ── Body: title, input box(es) and status, centered as a block ─────
+        // The admin already has the code, so its row collapses to zero height
+        // and only the player name box is shown.
+        let code_height = if self.admin { 0 } else { 3 };
         let [title_area, _, code_area, player_area, _, status_area] = Layout::vertical([
             Constraint::Length(1),
             Constraint::Length(1),
-            Constraint::Length(3),
+            Constraint::Length(code_height),
             Constraint::Length(3),
             Constraint::Length(1),
             Constraint::Length(1),
         ])
-        .areas(body.centered_vertically(Constraint::Length(10)));
+        .areas(body.centered_vertically(Constraint::Length(7 + code_height)));
 
-        frame.render_widget(Line::from("Join a game").bold().centered(), title_area);
+        let heading = if self.admin {
+            "Host a game"
+        } else {
+            "Join a game"
+        };
+        frame.render_widget(Line::from(heading).bold().centered(), title_area);
 
         // Both boxes share a width: they grow with the longest value, at least 24 columns.
         let code = Line::from(self.code.as_str());
         let player = Line::from(self.player.as_str());
-        let box_width = code.width().max(player.width()).max(20) as u16 + 4;
+        let code_width = if self.admin { 0 } else { code.width() };
+        let box_width = code_width.max(player.width()).max(20) as u16 + 4;
 
         let paired = self.paired == Some(true);
         let code_focused = !paired && matches!(self.field, Field::Code);
@@ -165,13 +174,16 @@ impl Pair {
                 frame.set_cursor_position(Position::new(x, inner.y));
             }
         };
-        input_box("Pairing code", code, code_focused, code_area);
+        if !self.admin {
+            input_box("Pairing code", code, code_focused, code_area);
+        }
         input_box("Player name", player, player_focused, player_area);
 
         let status = match (self.paired, &self.field) {
             (Some(true), _) => Line::from("✓ Paired! Waiting for the game to start…")
                 .green()
                 .bold(),
+            (Some(false), _) if self.admin => Line::from("✗ Couldn't pair, try again").red().bold(),
             (Some(false), _) => Line::from("✗ Invalid code, try again").red().bold(),
             (None, Field::Code) => Line::from("Type the code shown by the server").dark_gray(),
             (None, Field::Player) => {

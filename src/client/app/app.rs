@@ -8,9 +8,10 @@ use futures_util::{StreamExt, future::FutureExt};
 use ratatui::{
     Frame, Terminal,
     backend::Backend,
+    layout::{Constraint, Layout},
     style::Stylize,
-    text::Line,
-    widgets::{Block, BorderType},
+    text::{Line, Span},
+    widgets::{Block, BorderType, Paragraph},
 };
 use tokio::sync::mpsc::{Receiver, Sender, error::SendError};
 
@@ -169,6 +170,7 @@ impl App {
         let title = match self.current_screen {
             CurrentScreen::Pair => " Spelling game · pairing ",
             CurrentScreen::Game => " Spelling game ",
+            CurrentScreen::Admin => " Spelling game · admin ",
         };
         let outer = Block::bordered()
             .border_type(BorderType::Rounded)
@@ -180,6 +182,48 @@ impl App {
         match self.current_screen {
             CurrentScreen::Pair => self.pair.render(frame, inner),
             CurrentScreen::Game => self.game.render(frame, inner),
+            CurrentScreen::Admin => {
+                // The admin screen only exists to show the game code to share,
+                // so it is drawn here rather than in its own component.
+                let [body, footer] =
+                    Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(inner);
+
+                let [heading_area, _, hint_area, code_area] = Layout::vertical([
+                    Constraint::Length(1),
+                    Constraint::Length(1),
+                    Constraint::Length(1),
+                    Constraint::Length(3),
+                ])
+                .areas(body.centered_vertically(Constraint::Length(6)));
+
+                frame.render_widget(
+                    Line::from("Your game is ready").bold().centered(),
+                    heading_area,
+                );
+                frame.render_widget(
+                    Line::from("Share this code so players can join")
+                        .dark_gray()
+                        .centered(),
+                    hint_area,
+                );
+
+                // The code in a highlighted box, wide enough for its text.
+                let code = self.admin.as_ref().map_or("", |(code, _)| code.as_str());
+                let code = Line::from(code).yellow().bold().centered();
+                let code_area = code_area
+                    .centered_horizontally(Constraint::Length(code.width().max(12) as u16 + 4));
+                let code_block = Block::bordered()
+                    .border_type(BorderType::Rounded)
+                    .title(Line::from(" Game code ").centered())
+                    .yellow();
+                frame.render_widget(Paragraph::new(code).block(code_block), code_area);
+
+                let hints = Line::from(vec![
+                    Span::from(" Enter ").reversed(),
+                    Span::from(" start game"),
+                ]);
+                frame.render_widget(hints.centered(), footer);
+            }
         }
     }
 }
