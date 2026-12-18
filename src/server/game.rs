@@ -65,7 +65,7 @@ impl Game {
 
     pub async fn new_round(&mut self) -> (String, Audio) {
         // TODO: Handle errors properly
-        let word = self.word_handler.new_word().await.unwrap();
+        let word = self.word_handler.new_word().await;
         let audio = self
             .audio_handler
             .get_audio(&word.audio_filename)

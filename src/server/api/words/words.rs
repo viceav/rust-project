@@ -41,13 +41,21 @@ impl WordHandler {
         self.lang = lang;
     }
 
-    pub async fn new_word(&self) -> Result<Word, String> {
-        let word = random_word::get(self.lang);
-        let audio_filename = self.get_audio_filename(word).await?;
-        Ok(Word {
-            word: word.to_string(),
-            audio_filename,
-        })
+    pub async fn new_word(&self) -> Word {
+        let mut word: String;
+        let audio_filename: Option<String>;
+        'retry: loop {
+            word = random_word::get(self.lang).to_string();
+            match self.get_audio_filename(&word).await {
+                Ok(audio_filename) => {
+                    break Word {
+                        word: word.to_string(),
+                        audio_filename,
+                    };
+                }
+                Err(_) => continue 'retry,
+            };
+        }
     }
 
     async fn get_audio_filename(&self, word: &str) -> Result<String, String> {

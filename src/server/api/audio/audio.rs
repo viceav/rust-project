@@ -9,7 +9,10 @@ impl AudioHandler {
     pub fn new(base_url: &str) -> Self {
         AudioHandler {
             base_url: base_url.to_string(),
-            client: reqwest::Client::new(),
+            client: reqwest::Client::builder()
+                .user_agent("SpellingGame/1.0")
+                .build()
+                .expect("Failed to build HTTP client"),
         }
     }
 
