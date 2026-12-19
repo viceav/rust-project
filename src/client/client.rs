@@ -195,6 +195,9 @@ impl Client {
                             .tx
                             .send(AppResponse::Game(GameResponse::NewGame(word_len)))
                             .await;
+                        self.playback
+                            .play(self.audio.clone())
+                            .expect("Failed to play audio");
                     }
                     _ => {}
                 },
