@@ -150,7 +150,7 @@ impl Server {
                         if self.receiving_answers
                             && let Some(player) = self.clients.get(&peer)
                         {
-                            if !self.first_received {
+                            if !self.first_received && self.game.is_current_word(&word) {
                                 self.first_received = true;
                                 let _ = self
                                     .tx
