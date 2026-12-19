@@ -1,11 +1,14 @@
 use std::time::Duration;
 
-use tokio::sync::mpsc::{Receiver, Sender};
-
-use crate::clock::Clock;
+use tokio::{
+    select,
+    sync::mpsc::{Receiver, Sender},
+    time::{Instant, sleep_until},
+};
 
 pub enum ClockRequest {
     StartCountdown(Duration),
+    StartDeadline(Duration),
 }
 
 pub enum ClockResponse {
@@ -13,7 +16,7 @@ pub enum ClockResponse {
 }
 
 pub struct ServerClock {
-    clock: Clock,
+    deadline: Option<Instant>,
     rx: Receiver<ClockRequest>,
     tx: Sender<ClockResponse>,
 }
@@ -21,7 +24,7 @@ pub struct ServerClock {
 impl ServerClock {
     pub fn new(tx: Sender<ClockResponse>, rx: Receiver<ClockRequest>) -> Self {
         ServerClock {
-            clock: Clock::new(),
+            deadline: None,
             rx,
             tx,
         }
@@ -29,18 +32,29 @@ impl ServerClock {
 
     pub async fn run(&mut self) {
         loop {
-            if let Some(event) = self.rx.recv().await {
-                self.handle_request(event).await;
+            select! {
+                Some(event) = self.rx.recv() =>  self.handle_request(event),
+                _ = sleep_until(self.deadline.unwrap_or_else(Instant::now)),
+                    if self.deadline.is_some()=> self.after_deadline().await,
             }
         }
     }
 
-    async fn handle_request(&mut self, event: ClockRequest) {
+    fn handle_request(&mut self, event: ClockRequest) {
         match event {
             ClockRequest::StartCountdown(duration) => {
-                self.clock.sleep(duration).await;
-                let _ = self.tx.send(ClockResponse::CountdownFinished).await;
+                if self.deadline.is_some() {
+                    self.deadline = Some(Instant::now() + duration);
+                }
+            }
+            ClockRequest::StartDeadline(duration) => {
+                self.deadline = Some(Instant::now() + duration);
             }
         }
+    }
+
+    async fn after_deadline(&mut self) {
+        self.deadline = None;
+        let _ = self.tx.send(ClockResponse::CountdownFinished).await;
     }
 }

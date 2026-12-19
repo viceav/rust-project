@@ -208,5 +208,9 @@ impl Server {
                 },
             );
         }
+        let _ = self
+            .tx
+            .send(ClockRequest::StartDeadline(Duration::from_secs(10)))
+            .await;
     }
 }
