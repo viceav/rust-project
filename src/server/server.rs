@@ -141,9 +141,9 @@ impl Server {
                     Request::StartGame { admin } => {
                         if self.game.start_game(admin) {
                             self.pairing = false;
-                            self.receiving_answers = true;
                             let (word_len, audio) = self.game.new_round().await;
                             self.send_game_to_peers(word_len, audio, String::new(), String::new())
+                                .await
                         };
                     }
                     Request::AnswerRequest { word, duration } => {
@@ -179,22 +179,23 @@ impl Server {
     async fn handle_clock_event(&mut self, event: ClockResponse) {
         match event {
             ClockResponse::CountdownFinished => {
-                self.first_received = false;
                 self.receiving_answers = false;
                 let (winner, word) = self.game.game_winner();
                 let (word_len, audio) = self.game.new_round().await;
-                self.send_game_to_peers(word_len, audio, word, winner);
+                self.send_game_to_peers(word_len, audio, word, winner).await;
             }
         }
     }
 
-    fn send_game_to_peers(
+    async fn send_game_to_peers(
         &mut self,
         word_len: usize,
         audio: Audio,
         previous_word: String,
         previous_winner: String,
     ) {
+        self.first_received = false;
+        self.receiving_answers = true;
         for (peer, _) in &self.clients {
             let _ = self.swarm.behaviour_mut().request_response.send_request(
                 peer,
